@@ -26,7 +26,7 @@ Other v01 differences:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 import structlog
@@ -99,20 +99,33 @@ class ReconciliationOrchestrator:
         model: str | None = None,
         tracer: TracerProtocol | None = None,
         tolerance: float = 1e-6,
+        persist_vendor_lines: Callable[[str], Awaitable[int]] | None = None,
     ) -> None:
+        """``persist_vendor_lines`` is an async callback (file_path → rows written)
+        that explicitly stores the vendor submission so the discrepancy queries
+        can compare against it — typically ``IngestionService.replace_invoice_lines``.
+        Passed as a callback to keep the agent layer free of service imports.
+        In v01 this happened as a hidden side effect of ``get_excel_total``;
+        in v02 it is an explicit, idempotent (replace-semantics) workflow step.
+        """
         self._tools = tools
         self._llm = llm
         self._model = model
         self._tracer = tracer or NoopTracer()
         self._tolerance = tolerance
+        self._persist_vendor_lines = persist_vendor_lines
         self._graph = self._build_graph()
 
     # ------------------------------------------------------------------
     # Nodes (names and state shape preserved from v01)
     # ------------------------------------------------------------------
 
-    def _ingest_excel(self, state: InvoiceState) -> InvoiceState:
+    async def _ingest_excel(self, state: InvoiceState) -> InvoiceState:
         result = self._tools.get_excel_total(state["file_path"])  # read-only in v02
+        if self._persist_vendor_lines is not None:
+            # Explicit, idempotent persistence so fetch_discrepancies can
+            # compare the vendor submission against the system of record.
+            await self._persist_vendor_lines(state["file_path"])
         return {
             **state,
             "excel_total": result["excel_total"],

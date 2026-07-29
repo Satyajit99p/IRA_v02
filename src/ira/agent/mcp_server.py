@@ -43,10 +43,10 @@ class _DenseRuleRetriever:
     keeps ``python -m ira.agent.mcp_server`` self-contained.
     """
 
-    def __init__(self, persist_or_settings) -> None:
+    def __init__(self, settings) -> None:
         from ira.adapters.vectorstore.chroma import ChromaAdapter
 
-        self._chroma = ChromaAdapter.from_settings(persist_or_settings)
+        self._chroma = ChromaAdapter.from_settings(settings)
 
     def retrieve_rules(
         self, queries: list[str], *, n_results: int = 5, hybrid: bool = False

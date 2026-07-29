@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from ira.adapters.db.supabase_rest import SupabaseAdapter
 from ira.api.deps import get_chat_db, get_settings_dep
+from ira.api.uploads import read_validated_upload
 from ira.core.settings import Settings
 
 _log = structlog.get_logger(__name__)
@@ -47,27 +48,11 @@ async def upload_file(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Session not found or expired"
         )
-    if not file.filename:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="No filename provided"
-        )
-
-    extension = Path(file.filename).suffix.lower()
-    if extension not in settings.allowed_invoice_extensions:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File type not allowed. Allowed types: "
-            + ", ".join(settings.allowed_invoice_extensions),
-        )
-
-    contents = await file.read()
-    if not contents:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file")
-    if len(contents) > settings.max_file_size_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"File too large. Maximum size: {settings.max_file_size_bytes} bytes",
-        )
+    contents = await read_validated_upload(
+        file,
+        max_bytes=settings.max_file_size_bytes,
+        allowed_extensions=settings.allowed_invoice_extensions,
+    )
 
     unique_filename = f"{uuid.uuid4()}_{Path(file.filename).name}"
     path = _validated_upload_path(settings, session_id, unique_filename)

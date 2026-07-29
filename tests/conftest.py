@@ -115,6 +115,14 @@ class FakePostgres:
         self.inserted_lines.extend(rows)
         return len(rows)
 
+    async def replace_vendor_invoice_lines(self, invoice_number: str, rows: list[dict]) -> int:
+        self.inserted_lines = [
+            row for row in self.inserted_lines
+            if str(row.get("InvoiceNumber")) != invoice_number
+        ]
+        self.inserted_lines.extend(rows)
+        return len(rows)
+
     async def close(self) -> None:  # pragma: no cover - lifecycle noop
         pass
 

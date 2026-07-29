@@ -88,12 +88,14 @@ async def build_container(settings: Settings) -> Container:
         chunk_overlap=settings.chunk_overlap,
     )
     tools = ReconciliationTools(db, rag)
+    ingestion = IngestionService(db)
     orchestrator = ReconciliationOrchestrator(
         tools,
         primary_llm,
         model=settings.default_model,
         tracer=tracer_from_settings(settings),
         tolerance=settings.financial_tolerance,
+        persist_vendor_lines=ingestion.replace_invoice_lines,
     )
 
     chat_service: ChatService | None = None
@@ -117,7 +119,7 @@ async def build_container(settings: Settings) -> Container:
         chat_service=chat_service,
         reconciliation_service=ReconciliationService(orchestrator),
         document_service=DocumentService(rag),
-        ingestion_service=IngestionService(db),
+        ingestion_service=ingestion,
     )
 
 
@@ -168,8 +170,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def main() -> None:
-    """Console entrypoint (``ira-server``): run uvicorn with settings."""
+    """Console entrypoint (``ira-server`` / scripts/run_server.py)."""
+    import argparse
+
     import uvicorn
+
+    parser = argparse.ArgumentParser(description="Run the IRA v02 API server")
+    parser.add_argument(
+        "--no-reload", action="store_true", help="Disable auto-reload (dev default: on)"
+    )
+    args = parser.parse_args()
 
     settings = get_settings()
     uvicorn.run(
@@ -177,5 +187,5 @@ def main() -> None:
         factory=True,
         host=settings.api_host,
         port=settings.api_port,
-        reload=settings.is_development,
+        reload=settings.is_development and not args.no_reload,
     )

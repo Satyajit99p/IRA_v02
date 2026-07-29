@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
@@ -17,8 +16,6 @@ from ira.api.deps import get_chat_db, get_chat_service
 from ira.core.exceptions import SessionNotFoundError
 from ira.models.chat import ChatResponse
 from ira.services.chat_service import ChatService
-
-_log = structlog.get_logger(__name__)
 
 router = APIRouter()
 

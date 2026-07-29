@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from pydantic import BaseModel, Field
 
 from ira.api.deps import get_reconciliation_service, get_settings_dep
+from ira.api.uploads import read_validated_upload
 from ira.core.exceptions import IngestionError, ReconciliationError
 from ira.core.settings import Settings
 from ira.models.invoice import ReconciliationReport
@@ -51,21 +52,11 @@ async def run_reconciliation(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invoice ID is required and cannot be empty",
         )
-    if not file.filename:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Vendor file is required"
-        )
-
-    file_content = await file.read()
-    if not file_content:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty"
-        )
-    if len(file_content) > settings.max_file_size_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"File size exceeds {settings.max_file_size_bytes} byte limit",
-        )
+    # Extension validation stays with the service so unsupported types keep
+    # returning the v01-compatible success=False envelope.
+    file_content = await read_validated_upload(
+        file, max_bytes=settings.max_file_size_bytes, allowed_extensions=None
+    )
 
     try:
         report = await service.run_reconciliation(

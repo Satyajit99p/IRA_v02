@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import structlog
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from ira.api.deps import get_document_service, get_settings_dep
+from ira.api.uploads import read_validated_upload
 from ira.core.exceptions import DocumentProcessingError
 from ira.core.settings import Settings
 from ira.models.documents import UploadResult
@@ -25,28 +24,11 @@ async def upload_document(
     settings: Settings = Depends(get_settings_dep),
 ) -> UploadResult:
     """Upload a business-rule document (PDF/DOCX/TXT); chunks are embedded immediately."""
-    if not file.filename:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="File has no filename"
-        )
-    extension = Path(file.filename).suffix.lower()
-    if extension not in settings.allowed_document_extensions:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported type '{extension}'. Allowed: "
-            + ", ".join(settings.allowed_document_extensions),
-        )
-
-    content = await file.read()
-    if not content:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty"
-        )
-    if len(content) > settings.max_file_size_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"File too large. Maximum size: {settings.max_file_size_bytes} bytes",
-        )
+    content = await read_validated_upload(
+        file,
+        max_bytes=settings.max_file_size_bytes,
+        allowed_extensions=settings.allowed_document_extensions,
+    )
 
     try:
         return service.process_document(content, file.filename)

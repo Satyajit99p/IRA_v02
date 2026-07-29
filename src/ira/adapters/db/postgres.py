@@ -143,12 +143,17 @@ class PostgresAdapter:
     # effect of a read; see inventory §4 item 2)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _quote_identifier(name: str) -> str:
+        """Safely quote a SQL identifier (column names come from file headers)."""
+        return '"' + name.lower().replace('"', '""') + '"'
+
     async def insert_vendor_invoice_lines(self, rows: list[dict[str, Any]]) -> int:
         """Bulk-insert vendor invoice lines. Returns the number of rows inserted."""
         if not rows:
             return 0
         columns = list(rows[0].keys())
-        col_list = ", ".join(f'"{c.lower()}"' for c in columns)
+        col_list = ", ".join(self._quote_identifier(c) for c in columns)
         placeholders = ", ".join(f"${i + 1}" for i in range(len(columns)))
         query = f"INSERT INTO vendorinvoiceline ({col_list}) VALUES ({placeholders});"
         try:
@@ -161,5 +166,36 @@ class PostgresAdapter:
             raise DatabaseError(
                 "Vendor invoice line insert failed",
                 detail={"error": str(exc), "rows": len(rows)},
+            ) from exc
+        return len(rows)
+
+    async def replace_vendor_invoice_lines(
+        self, invoice_number: str, rows: list[dict[str, Any]]
+    ) -> int:
+        """Atomically replace an invoice's vendor lines (delete + insert).
+
+        Replace semantics make reconciliation re-runs idempotent — v01's
+        insert-on-every-read duplicated rows on retry.
+        """
+        try:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        "DELETE FROM vendorinvoiceline WHERE invoicenumber = $1;",
+                        invoice_number,
+                    )
+                    if rows:
+                        columns = list(rows[0].keys())
+                        col_list = ", ".join(self._quote_identifier(c) for c in columns)
+                        placeholders = ", ".join(f"${i + 1}" for i in range(len(columns)))
+                        await conn.executemany(
+                            f"INSERT INTO vendorinvoiceline ({col_list}) "
+                            f"VALUES ({placeholders});",
+                            [tuple(row[c] for c in columns) for row in rows],
+                        )
+        except asyncpg.PostgresError as exc:
+            raise DatabaseError(
+                "Vendor invoice line replace failed",
+                detail={"error": str(exc), "invoice_number": invoice_number},
             ) from exc
         return len(rows)

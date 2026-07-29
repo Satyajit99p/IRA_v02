@@ -8,13 +8,12 @@ without Azure credentials. Containers map to sub-directories and blobs to
 
 from __future__ import annotations
 
-import gzip
-import json
 from pathlib import Path
 from typing import Any
 
 import structlog
 
+from ira.adapters.storage.base import from_json_gz, to_json_gz
 from ira.core.exceptions import StorageError
 
 _log = structlog.get_logger(__name__)
@@ -53,7 +52,7 @@ class LocalBlobStorage:
     def upload_json_gz(self, container: str, blob_name: str, data: dict[str, Any]) -> str:
         """Compress ``data`` as gzip+JSON and write it under the root dir."""
         path = self._blob_path(container, blob_name)
-        compressed = gzip.compress(json.dumps(data, default=str).encode("utf-8"))
+        compressed = to_json_gz(data)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(compressed)
@@ -86,4 +85,4 @@ class LocalBlobStorage:
                 "Local blob read failed",
                 detail={"container": container, "blob_name": blob_name, "error": str(exc)},
             ) from exc
-        return json.loads(gzip.decompress(raw).decode("utf-8"))
+        return from_json_gz(raw)

@@ -8,7 +8,19 @@ Protocol, making the backend swappable via ``settings.storage_backend``
 
 from __future__ import annotations
 
+import gzip
+import json
 from typing import Any, Protocol, runtime_checkable
+
+
+def to_json_gz(data: dict[str, Any]) -> bytes:
+    """Serialise to JSON and gzip-compress (shared by all backends)."""
+    return gzip.compress(json.dumps(data, default=str).encode("utf-8"))
+
+
+def from_json_gz(raw: bytes) -> dict[str, Any]:
+    """Decompress and deserialise a gzip-JSON payload."""
+    return json.loads(gzip.decompress(raw).decode("utf-8"))
 
 
 @runtime_checkable

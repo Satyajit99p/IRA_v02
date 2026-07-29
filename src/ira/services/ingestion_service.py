@@ -41,6 +41,10 @@ _log = structlog.get_logger(__name__)
 #: Columns the persistence flow requires (v01 README contract).
 REQUIRED_LINE_COLUMNS = ("TrackingNumber", "InvoiceNumber", "ChargeType", "ChargeAmount")
 
+#: Columns persisted to the database — anything else in the file is dropped,
+#: so arbitrary spreadsheet headers can never reach SQL identifiers.
+PERSISTED_COLUMNS = (*REQUIRED_LINE_COLUMNS, "VendorName")
+
 
 class IngestionService:
     """Parse vendor invoice files and (explicitly) persist their lines."""
@@ -69,6 +73,8 @@ class IngestionService:
         Validates the column contract v01 only documented in the README
         (``TrackingNumber``, ``InvoiceNumber``, ``ChargeType`` plus
         ``ChargeAmount``); raises IngestionError when columns are missing.
+        Only whitelisted columns are kept — arbitrary file headers never
+        become SQL identifiers.
         """
         df = read_vendor_file(file_path)
         missing = [col for col in REQUIRED_LINE_COLUMNS if col not in df.columns]
@@ -77,7 +83,8 @@ class IngestionService:
                 "Vendor file is missing columns required for persistence",
                 detail={"file_path": file_path, "missing_columns": missing},
             )
-        return df.to_dict(orient="records")
+        keep = [col for col in PERSISTED_COLUMNS if col in df.columns]
+        return df[keep].to_dict(orient="records")
 
     # ------------------------------------------------------------------
     # Explicit persistence (the write v01 hid inside a read)
@@ -94,6 +101,21 @@ class IngestionService:
             return
         inserted = await self._db.insert_vendor_invoice_lines(lines)
         _log.info("invoice_lines_persisted", rows=inserted)
+
+    async def replace_invoice_lines(self, file_path: str) -> int:
+        """Replace an invoice's vendor lines with the file's contents (idempotent).
+
+        Used by the reconciliation workflow so the discrepancy queries see the
+        current vendor submission; re-runs cannot duplicate rows (the v01
+        insert-side-effect bug).
+        """
+        lines = self.extract_invoice_lines(file_path)
+        if not lines:
+            return 0
+        invoice_number = str(lines[0]["InvoiceNumber"])
+        replaced = await self._db.replace_vendor_invoice_lines(invoice_number, lines)
+        _log.info("invoice_lines_replaced", invoice_number=invoice_number, rows=replaced)
+        return replaced
 
     # ------------------------------------------------------------------
     # Convenience composition

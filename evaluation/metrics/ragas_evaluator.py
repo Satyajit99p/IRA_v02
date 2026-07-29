@@ -8,10 +8,13 @@ when the ``ragas`` extra is not installed.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 try:
     from datasets import Dataset
@@ -177,7 +180,7 @@ class RagasEvaluator:
             return ragas_results
 
         except Exception as exc:
-            print(f"Error during Ragas evaluation: {exc}")
+            logger.warning("Ragas evaluation failed: %s", exc)
             return [
                 RagasResults(0.0, 0.0, 0.0, 0.0, 0.0) for _ in evaluation_inputs
             ]

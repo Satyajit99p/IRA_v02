@@ -57,6 +57,29 @@ class TestIngestionService:
         await service.ingest_file(vendor_xlsx, persist=True)
         assert len(db.inserted_lines) == 3
 
+    async def test_replace_invoice_lines_is_idempotent(self, vendor_xlsx):
+        db = FakePostgres()
+        service = IngestionService(db)
+        await service.replace_invoice_lines(vendor_xlsx)
+        await service.replace_invoice_lines(vendor_xlsx)  # re-run must not duplicate
+        assert len(db.inserted_lines) == 3
+
+    def test_extract_whitelists_columns(self, tmp_path):
+        import pandas as pd
+
+        path = tmp_path / "extra.xlsx"
+        pd.DataFrame(
+            [{
+                "TrackingNumber": "T", "InvoiceNumber": "I", "ChargeType": "C",
+                "ChargeAmount": 1.0, "VendorName": "V",
+                'Evil"; DROP TABLE x;--': "payload",  # arbitrary header
+            }]
+        ).to_excel(path, index=False)
+        lines = IngestionService(FakePostgres()).extract_invoice_lines(str(path))
+        assert set(lines[0]) == {
+            "TrackingNumber", "InvoiceNumber", "ChargeType", "ChargeAmount", "VendorName",
+        }
+
 
 class TestRagChunking:
     """Pure chunking/relevance logic — no embedder is loaded."""

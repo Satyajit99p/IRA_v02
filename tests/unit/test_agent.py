@@ -169,3 +169,18 @@ class TestOrchestrator:
         state = await orchestrator.run_full_state("INV-001", vendor_xlsx)
         assert state["excel_total"] == pytest.approx(VENDOR_TOTAL)
         assert "final_report" in state
+
+    async def test_persist_callback_invoked_during_ingest(self, orchestrator_parts, vendor_xlsx):
+        db, _retriever, tools, llm = orchestrator_parts
+        db.system_totals["INV-001"] = VENDOR_TOTAL
+        persisted: list[str] = []
+
+        async def persist(file_path: str) -> int:
+            persisted.append(file_path)
+            return 3
+
+        orchestrator = ReconciliationOrchestrator(
+            tools, llm, persist_vendor_lines=persist
+        )
+        await orchestrator.run("INV-001", vendor_xlsx)
+        assert persisted == [vendor_xlsx]  # explicit workflow step, not a tool side effect

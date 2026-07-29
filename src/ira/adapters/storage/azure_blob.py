@@ -7,14 +7,13 @@ translated to :class:`~ira.core.exceptions.StorageError`.
 
 from __future__ import annotations
 
-import gzip
-import json
 from typing import Any
 
 import structlog
 from azure.core.exceptions import AzureError
 from azure.storage.blob import BlobServiceClient, ContentSettings
 
+from ira.adapters.storage.base import from_json_gz, to_json_gz
 from ira.core.exceptions import StorageError
 
 _log = structlog.get_logger(__name__)
@@ -35,7 +34,7 @@ class AzureBlobStorage:
 
     def upload_json_gz(self, container: str, blob_name: str, data: dict[str, Any]) -> str:
         """Compress ``data`` as gzip+JSON and upload. Returns the blob name."""
-        compressed = gzip.compress(json.dumps(data, default=str).encode("utf-8"))
+        compressed = to_json_gz(data)
         try:
             blob = self._client.get_blob_client(container=container, blob=blob_name)
             blob.upload_blob(
@@ -67,4 +66,4 @@ class AzureBlobStorage:
                 "Blob download failed",
                 detail={"container": container, "blob_name": blob_name, "error": str(exc)},
             ) from exc
-        return json.loads(gzip.decompress(raw).decode("utf-8"))
+        return from_json_gz(raw)

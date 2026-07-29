@@ -147,8 +147,15 @@ class PipelineRunner:
         rag = RagService(ChromaAdapter.from_settings(settings))
         tools = ReconciliationTools(self._db, rag)
         llm = OllamaProvider(host=config.ollama_host, default_model=config.llm_model)
+        from ira.services.ingestion_service import IngestionService
+
+        ingestion = IngestionService(self._db)
         self._orchestrator = ReconciliationOrchestrator(
-            tools, llm, model=config.llm_model, tracer=tracer_from_settings(settings)
+            tools,
+            llm,
+            model=config.llm_model,
+            tracer=tracer_from_settings(settings),
+            persist_vendor_lines=ingestion.replace_invoice_lines,
         )
         return self
 
