@@ -5,7 +5,7 @@ Successor to v01's `backend/app/models/chat.py`. Notable changes:
   `ProcessStepName`.
 - `Citation` is a first-class model (v01 passed citation dicts through
   message metadata).
-- Citation relevance is normalised to 0..1 (v01 exposed raw L2 distance).
+- Citation relevance is a normalised 0–100 score (v01 exposed raw L2 distance).
 """
 
 from __future__ import annotations
@@ -76,9 +76,10 @@ class Citation(BaseModel):
     relevance: float = Field(
         ...,
         ge=0.0,
-        le=1.0,
-        description="Normalised relevance score (1.0 = most relevant); "
-        "derived from the vector-store distance.",
+        le=100.0,
+        description="Normalised relevance score, 0–100 (100 = most relevant); "
+        "derived from the vector-store distance — raw distances are never "
+        "exposed to the API/UI.",
     )
 
 
