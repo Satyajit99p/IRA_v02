@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ira"
+version = "0.1.0"
+description = "Invoice Reconciliation Agent v02 — AI-powered invoice reconciliation platform (rebuild of IRA v01)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    # API layer
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.30,<1.0",
+    "python-multipart>=0.0.9",
+    "pydantic>=2.8,<3.0",
+    "pydantic-settings>=2.3,<3.0",
+    # Agent / orchestration
+    "langgraph>=0.2,<1.0",
+    "mcp>=1.0,<2.0",
+    "tenacity>=8.5,<10.0",
+    # LLM providers
+    "ollama>=0.3,<1.0",
+    "openai>=1.35,<2.0",
+    "httpx>=0.27,<1.0",
+    # Data / retrieval
+    "asyncpg>=0.29,<1.0",
+    "supabase>=2.5,<3.0",
+    "chromadb>=0.5,<2.0",
+    "sentence-transformers>=3.0,<4.0",
+    "rank-bm25>=0.2.2,<1.0",
+    "scikit-learn>=1.5,<2.0",
+    "nltk>=3.8,<4.0",
+    # Storage
+    "azure-storage-blob>=12.20,<13.0",
+    # Document / spreadsheet processing
+    "pandas>=2.2,<3.0",
+    "openpyxl>=3.1,<4.0",
+    "pdfplumber>=0.11,<1.0",
+    "python-docx>=1.1,<2.0",
+    # Observability
+    "structlog>=24.1,<26.0",
+]
+
+[project.optional-dependencies]
+eval = [
+    "ragas>=0.1.9",
+    "langsmith>=0.1.80",
+    "datasets>=2.20",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+ira-server = "ira.api.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ira"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-m 'not db and not e2e'"
+markers = [
+    "db: integration tests requiring the dockerised Postgres (docker-compose.dev.yml)",
+    "e2e: end-to-end tests requiring a live localhost server and Ollama",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "evaluation", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]

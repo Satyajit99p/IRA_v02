@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ira-v02-postgres
+    environment:
+      POSTGRES_USER: ira
+      POSTGRES_PASSWORD: ira
+      POSTGRES_DB: ira
+    ports:
+      - "5432:5432"
+    volumes:
+      - ira_pgdata:/var/lib/postgresql/data
+      # Migrations auto-apply on first container init (alphabetical order)
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ira -d ira"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ira_pgdata:

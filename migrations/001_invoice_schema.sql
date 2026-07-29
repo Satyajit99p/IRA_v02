@@ -1,0 +1,3 @@
+-- 001_invoice_schema.sql
+-- Invoice system-of-record schema (vendor_invoice_line, etc.)
+-- Placeholder: schema lands in the data-layer implementation phase.

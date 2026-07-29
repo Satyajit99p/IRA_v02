@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Local adapter data
+.chroma/
+.storage/
+uploads/
+
+# Evaluation artifacts (only summary metrics are versioned)
+evaluation/reports/
+evaluation/data/test_cases/*.xlsx
+
+# Node / frontend
+node_modules/
+frontend/dist/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

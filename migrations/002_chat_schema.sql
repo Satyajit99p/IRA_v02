@@ -1,0 +1,3 @@
+-- 002_chat_schema.sql
+-- Chat persistence schema (chat_sessions, chat_messages, uploaded_files)
+-- Placeholder: schema lands in the chat-service implementation phase.
