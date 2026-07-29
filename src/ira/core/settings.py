@@ -81,6 +81,16 @@ class Settings(BaseSettings):
         default=1,
         description="Number of most recent messages kept verbatim when summarising.",
     )
+    context_trigger_mode: Literal["count", "tokens"] = Field(
+        default="count",
+        description="How summarisation is triggered: 'count' (v01 parity, message "
+        "count vs summary_trigger_count) or 'tokens' (estimated context tokens vs "
+        "context_token_budget — available but not the default).",
+    )
+    context_token_budget: int = Field(
+        default=2000,
+        description="Estimated-token threshold used when context_trigger_mode='tokens'.",
+    )
     session_timeout_hours: int = 24
 
     # --- Reconciliation ---
