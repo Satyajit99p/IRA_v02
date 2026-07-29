@@ -21,9 +21,11 @@ htmlcov/
 .storage/
 uploads/
 
-# Evaluation artifacts (only summary metrics are versioned)
+# Evaluation artifacts (only versioned ground-truth summaries are kept)
 evaluation/reports/
 evaluation/data/test_cases/*.xlsx
+evaluation/data/test_cases/system_data.json
+evaluation/data/test_cases/invoiceline_seed.sql
 
 # Node / frontend
 node_modules/

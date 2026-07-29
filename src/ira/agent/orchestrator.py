@@ -243,22 +243,9 @@ class ReconciliationOrchestrator:
 
         Raises ReconciliationError if the graph fails or produces no report.
         """
-        initial: InvoiceState = {
-            "invoice_id": invoice_id,
-            "file_path": file_path,
-            "use_hybrid_search": use_hybrid_search,
-        }
-        _log.info("reconciliation_started", invoice_id=invoice_id, file_path=file_path)
-        try:
-            final_state: InvoiceState = await self._graph.ainvoke(initial)
-        except ReconciliationError:
-            raise
-        except Exception as exc:
-            raise ReconciliationError(
-                "Reconciliation workflow failed",
-                detail={"invoice_id": invoice_id, "error": str(exc)},
-            ) from exc
-
+        final_state = await self.run_full_state(
+            invoice_id, file_path, use_hybrid_search=use_hybrid_search
+        )
         report = final_state.get("final_report")
         if not report:
             raise ReconciliationError(
@@ -269,3 +256,31 @@ class ReconciliationOrchestrator:
             "reconciliation_completed", invoice_id=invoice_id, status=report.get("status")
         )
         return report
+
+    async def run_full_state(
+        self,
+        invoice_id: str,
+        file_path: str,
+        *,
+        use_hybrid_search: bool = False,
+    ) -> InvoiceState:
+        """Execute the workflow and return the complete final state.
+
+        Used by the evaluation framework, which scores intermediate values
+        (totals, discrepancy lists, business rules) in addition to the report.
+        """
+        initial: InvoiceState = {
+            "invoice_id": invoice_id,
+            "file_path": file_path,
+            "use_hybrid_search": use_hybrid_search,
+        }
+        _log.info("reconciliation_started", invoice_id=invoice_id, file_path=file_path)
+        try:
+            return await self._graph.ainvoke(initial)
+        except ReconciliationError:
+            raise
+        except Exception as exc:
+            raise ReconciliationError(
+                "Reconciliation workflow failed",
+                detail={"invoice_id": invoice_id, "error": str(exc)},
+            ) from exc
